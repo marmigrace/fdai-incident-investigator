@@ -63,6 +63,22 @@ Python 3.12 · LangGraph · OpenTelemetry · Docker Compose substitutes · Azure
 
 Review the architecture, ADRs, contracts, threat model and milestones before implementing.
 
+## Under the hood
+
+Five design decisions are already written down as proposed ADRs:
+
+| Decision | What was chosen |
+|---|---|
+| [Language and orchestration](docs/adr/0001-language-framework.md) | Python 3.12, FastAPI, Pydantic and LangGraph |
+| [Persistence](docs/adr/0002-persistence.md) | PostgreSQL for investigation runs, evidence references, hypotheses and reports |
+| [Deployment](docs/adr/0003-deployment.md) | Docker Compose for local sample |
+| [Observability](docs/adr/0004-observability.md) | OpenTelemetry standard instrumentation, Azure Monitor adapters and structured trace/evidence IDs |
+| [Evidence and API contracts](docs/adr/0005-contracts.md) | OpenAPI 3.1 for investigation APIs |
+
+**Quality gates already in `.github/workflows/`:** CI, CodeQL code scanning, container image scanning and a release workflow; most jobs only do real work once code exists. A dev container, Docker Compose file and `.env.example` are ready for local development.
+
+**Engineering on show:** SRE and observability, OpenTelemetry instrumentation, KQL and Azure Monitor, evidence-ranked root-cause analysis, least privilege.
+
 ## Roadmap
 
 | | Milestone |
