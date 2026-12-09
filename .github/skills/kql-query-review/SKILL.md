@@ -1,0 +1,2 @@
+# KQL query review
+Use parameterized time windows, bounded result counts and approved tables. Avoid string interpolation of untrusted alert data. Verify query authorization and redact sensitive fields.

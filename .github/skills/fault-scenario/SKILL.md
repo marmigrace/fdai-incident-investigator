@@ -1,0 +1,2 @@
+# Fault scenario
+Define controlled synthetic fault, expected telemetry, expected diagnosis, counter-evidence, reset procedure and safety limits. Scenarios must be reproducible and remain local/isolated.
