@@ -1,7 +1,107 @@
-# fdai-incident-investigator
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+  <img src="assets/readme/hero-light.svg" width="100%" alt="Incident Investigator, part of the Forward-Deployed AI Lab: read-only, evidence-backed incident investigation for an instrumented sample microservice app. Proposal, no code yet. From an alert and time window it reads metrics, traces, logs, changes and runbooks, and returns ranked hypotheses that each cite evidence.">
+</picture>
 
-Read-only, evidence-backed incident investigation for a deliberately instrumented sample microservice application.
+<h1 align="center">Incident Investigator</h1>
 
-**Status:** Architecture and contract proposal; no investigator or demo services yet. Target organization `forward-deployed-ai-lab`; current owner `marmigrace`.
+<p align="center">
+  <img src="https://img.shields.io/badge/lab-Forward--Deployed%20AI-2B6A8F?style=flat-square" alt="Forward-Deployed AI Lab">
+  <img src="https://img.shields.io/badge/status-proposal%2C%20no%20code%20yet-B26B00?style=flat-square" alt="Status: proposal, no code yet">
+  <img src="https://img.shields.io/badge/data-synthetic%20only-A0473A?style=flat-square" alt="Data: synthetic only">
+  <img src="https://img.shields.io/badge/project-Incident%20Investigator-5B6773?style=flat-square" alt="Project: Incident Investigator">
+</p>
 
-Use Python 3.12, LangGraph, OpenTelemetry, local Docker Compose substitutes, and Azure Monitor adapters. The MVP has no cluster write permission. Hypotheses must cite evidence and counter-evidence; allow “insufficient evidence.” Review architecture, ADRs, schemas, threat model, and milestone proposal before implementing.
+<p align="center">
+  <a href="#why-this-exists">Why</a> ·
+  <a href="#how-it-will-work">How it works</a> ·
+  <a href="#guardrails">Guardrails</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="#repository-map">Map</a> ·
+  <a href="#part-of-the-forward-deployed-ai-lab">The lab</a>
+</p>
+
+**Read-only, evidence-backed incident investigation for a deliberately instrumented sample microservice application.**
+
+> **Status:** architecture and contract proposal; nothing is implemented yet. Target organisation `forward-deployed-ai-lab`; current owner `marmigrace`. Everything below is the plan, not a result.
+
+## Why this exists
+
+At 2am, the most dangerous thing an AI assistant can do is sound confident. Incident tools that guess a root cause, or worse, start changing things, make a bad night longer.
+
+This investigator is strictly read-only. It gathers metrics, traces, logs, recent changes and runbooks, then returns ranked hypotheses that each cite evidence and counter-evidence, with "insufficient evidence" as a valid answer.
+
+## How it will work
+
+```mermaid
+flowchart LR
+    A["Alert and<br/>time window"]
+    B["Metrics, traces<br/>and logs"]
+    C["Deployments and<br/>config changes"]
+    D["Runbook<br/>search"]
+    E(["Ranked hypotheses,<br/>timeline, draft report"])
+    A --> B --> C --> D --> E
+    classDef step fill:#E3EEF5,stroke:#2B6A8F,color:#14202B
+    classDef ok fill:#E2F2EA,stroke:#2E7D5B,color:#14202B
+    class A,B,C,D step
+    class E ok
+```
+
+**First slice:** Run the slow-dependency scenario, gather mocked and OpenTelemetry evidence, rank hypotheses and emit a timeline, then test the failed-deployment and DB pool scenarios.
+
+## Guardrails
+
+- The MVP has no cluster write permission; KQL and Kubernetes access are read-only.
+- Hypotheses must cite evidence and counter-evidence.
+- Observed evidence is kept distinct from inference.
+- Any future mutation needs a separately reviewed approval integration.
+- Synthetic services and fault scenarios only: slow dependency, failed deployment, DB pool exhaustion.
+
+## Planned stack
+
+Python 3.12 · LangGraph · OpenTelemetry · Docker Compose substitutes · Azure Monitor, Application Insights and Log Analytics adapters
+
+Review the architecture, ADRs, contracts, threat model and milestones before implementing.
+
+## Roadmap
+
+| | Milestone |
+|---|---|
+| **M1** | Review read-only trust boundary, telemetry/evidence contracts, fault scenarios, ADRs and retention |
+| **M2** | Instrument synthetic microservices and local Compose telemetry; add CI/security gates and runbooks |
+| **M3** | First slice: run slow-dependency scenario, gather mocked/OTel evidence, rank hypotheses, emit timeline; test failed-deployment and DB pool scenarios |
+| **M4** | Add Azure Monitor/KQL adapters, evaluation, AKS/Bicep deployment and operational dashboard. Keep runtime read-only |
+
+Full breakdown: [milestones](docs/roadmap/milestones.md).
+
+## Repository map
+
+| Read | Why |
+|---|---|
+| [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
+| [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
+| Contracts | [`hypothesis.schema.json`](contracts/hypothesis.schema.json), [`openapi.yaml`](contracts/openapi.yaml) |
+| [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
+| [Case study requirements](docs/case-study/README.md) | What a published case study must show |
+| Runbooks | [local development](docs/runbooks/local-development.md) |
+| [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | How to propose changes and report issues |
+
+## Part of the Forward-Deployed AI Lab
+
+Nine small, honest projects that show how AI gets deployed inside an enterprise: governed, measured and safe to run.
+
+| | Project | What it shows |
+|---|---|---|
+|  | [Enterprise RAG](https://github.com/marmigrace/fdai-enterprise-rag) | Policy answers with verified citations |
+|  | [Agentic Workflows](https://github.com/marmigrace/fdai-agentic-workflows) | Durable investigations, human-approved writes |
+|  | [Multi-Agent Research](https://github.com/marmigrace/fdai-multi-agent-research) | Cited reports; does more agents help? |
+|  | [LLM Evaluation](https://github.com/marmigrace/fdai-llm-evaluation) | Reproducible evals for RAG and agents |
+|  | [AI Gateway](https://github.com/marmigrace/fdai-ai-gateway) | One governed front door to model APIs |
+|  | [AI FinOps](https://github.com/marmigrace/fdai-ai-finops) | What AI costs, and what it delivered |
+| ⭐ | **Incident Investigator** | Read-only, evidence-backed incident analysis |
+|  | [Enterprise Integration](https://github.com/marmigrace/fdai-enterprise-integration) | Event-driven contract processing |
+|  | [FDAI Portfolio](https://github.com/marmigrace/fdai-portfolio) | The catalogue and case studies for all nine |
+
+---
+
+<p align="center"><sub>Built by <a href="https://github.com/marmigrace">Marmi</a>: AI does the heavy lifting, plain code says pass or fail, and a person signs off.</sub></p>
