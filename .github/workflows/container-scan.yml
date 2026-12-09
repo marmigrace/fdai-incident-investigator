@@ -12,7 +12,7 @@ jobs:
       - uses: docker/build-push-action@v6
         if: ${{ hashFiles('Dockerfile') != '' }}
         with: {context: ., load: true, tags: fdai-incident-investigator:ci}
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         if: ${{ hashFiles('Dockerfile') != '' }}
         with: {image-ref: fdai-incident-investigator:ci, severity: CRITICAL,HIGH, exit-code: '1'}
       - uses: anchore/sbom-action@v0
