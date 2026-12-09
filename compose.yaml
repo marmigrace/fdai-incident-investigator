@@ -1,0 +1,9 @@
+services:
+  postgres:
+    image: postgres:16
+    environment: {POSTGRES_DB: fdai_incidents, POSTGRES_USER: fdai, POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}}
+    ports: ["5432:5432"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U fdai -d fdai_incidents"], interval: 5s, timeout: 3s, retries: 10}
+    volumes: ["incident-postgres:/var/lib/postgresql/data"]
+volumes:
+  incident-postgres: {}

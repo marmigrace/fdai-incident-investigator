@@ -1,0 +1,2 @@
+# ADR 0002: Persistence
+Status: Proposed. PostgreSQL for investigation runs, evidence references, hypotheses and reports. Do not copy raw sensitive telemetry unless retention/access rules are approved.

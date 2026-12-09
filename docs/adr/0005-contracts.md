@@ -1,0 +1,2 @@
+# ADR 0005: Evidence and API contracts
+Status: Proposed. OpenAPI 3.1 for investigation APIs; JSON Schema for evidence/hypotheses. Every factual hypothesis links to evidence and counter-evidence; inference is labeled.

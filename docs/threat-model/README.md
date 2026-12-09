@@ -1,0 +1,2 @@
+# Threat model status
+Review required. Assess telemetry sensitivity, KQL/query injection, malicious log content, Kubernetes permissions, model data egress, alert spoofing and retention. Runtime identity must have no cluster write access.

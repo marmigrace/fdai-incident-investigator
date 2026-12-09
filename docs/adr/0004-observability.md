@@ -1,0 +1,2 @@
+# ADR 0004: Observability
+Status: Proposed. OpenTelemetry standard instrumentation, Azure Monitor adapters and structured trace/evidence IDs. Redact personal data/secrets and bound query windows/results.
