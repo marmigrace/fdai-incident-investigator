@@ -1,0 +1,22 @@
+name: Investigator slice
+description: Propose one evidence-backed investigation increment
+title: "[Investigation]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: outcome
+    attributes: {label: Outcome and acceptance criteria}
+    validations: {required: true}
+  - type: textarea
+    id: evidence
+    attributes: {label: Evidence sources, time window and expected hypothesis}
+  - type: textarea
+    id: safety
+    attributes: {label: Read-only boundary and privacy considerations}
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope checks
+      options:
+        - {label: Synthetic telemetry only, required: true}
+        - {label: No cluster write permissions, required: true}
