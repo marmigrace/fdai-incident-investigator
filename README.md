@@ -29,7 +29,7 @@
 
 Everything below is the plan. The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`.
 
-*Where it's heading:* an investigator on-call engineers can lean on mid-incident, because it can only read and it must show its working.
+*Where it's heading:* an investigator on-call engineers can lean on mid-incident, because it can only read and it always shows its working.
 
 ## Why this exists
 
