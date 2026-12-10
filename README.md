@@ -41,7 +41,7 @@ This investigator is designed to be read-only. It will gather metrics, traces, l
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/readme-flow-dark.excalidraw.svg">
-  <img alt="How it will work: Alert and time window. Metrics, traces and logs. Deployments and config changes. Runbook search. Ranked hypotheses, timeline, draft report" src="./docs/diagrams/readme-flow-light.excalidraw.svg">
+  <img alt="Flow from left to right: an alert and its time window, then metrics, traces and logs, then deployments and configuration changes, then a runbook search, ending in ranked hypotheses, a timeline and a draft report." src="./docs/diagrams/readme-flow-light.excalidraw.svg">
 </picture>
 
 The first slice will run the slow-dependency scenario, gather mocked and OpenTelemetry evidence, rank hypotheses and emit a timeline. The failed-deployment and DB pool scenarios are tested after that.
