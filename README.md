@@ -39,19 +39,10 @@ This investigator is designed to be read-only. It will gather metrics, traces, l
 
 ## How it will work
 
-```mermaid
-flowchart LR
-    A["Alert and<br/>time window"]
-    B["Metrics, traces<br/>and logs"]
-    C["Deployments and<br/>config changes"]
-    D["Runbook<br/>search"]
-    E(["Ranked hypotheses,<br/>timeline, draft report"])
-    A --> B --> C --> D --> E
-    classDef step fill:#E3EEF5,stroke:#2B6A8F,color:#14202B
-    classDef ok fill:#E2F2EA,stroke:#2E7D5B,color:#14202B
-    class A,B,C,D step
-    class E ok
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/readme-flow-dark.excalidraw.svg">
+  <img alt="Flow from left to right: an alert and its time window, then metrics, traces and logs, then deployments and configuration changes, then a runbook search, ending in ranked hypotheses, a timeline and a draft report." src="./docs/diagrams/readme-flow-light.excalidraw.svg">
+</picture>
 
 The first slice will run the slow-dependency scenario, gather mocked and OpenTelemetry evidence, rank hypotheses and emit a timeline. The failed-deployment and DB pool scenarios are tested after that.
 
