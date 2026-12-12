@@ -62,9 +62,9 @@ Review the architecture, ADRs, contracts, threat model and milestones before imp
 
 ## Getting started
 
-Nothing is implemented yet, so there is nothing to run. Start by reading the [solution overview](docs/architecture/solution-overview.md), then the [architecture decisions](docs/adr/), [contracts](contracts/openapi.yaml), [threat model](docs/threat-model/README.md) and [milestones](docs/roadmap/milestones.md).
+There's nothing to run yet, so start by reading the [solution overview](docs/architecture/solution-overview.md), then the [architecture decisions](docs/adr/), [contracts](contracts/openapi.yaml), [threat model](docs/threat-model/README.md) and [milestones](docs/roadmap/milestones.md).
 
-The [local development runbook](docs/runbooks/local-development.md) sets out the plan for after the sample stack is implemented. Start with `make up`, run the defined fault scenarios and `make eval`, then stop with `make down`.
+The [local development runbook](docs/runbooks/local-development.md) is the plan for once the sample stack exists. Start with `make up`, run the defined fault scenarios and `make eval`, then stop with `make down`.
 
 ## Under the hood
 
