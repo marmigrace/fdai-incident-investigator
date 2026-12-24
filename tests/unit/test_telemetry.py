@@ -122,3 +122,16 @@ def test_toolbox_refuses_unlisted_tools_and_audits_allowed_ones() -> None:
     box.call("query_logs", start=T0, end=T0 + timedelta(minutes=1))
     assert len(box.calls) == 1 and box.calls[0].startswith("query_logs")
     assert ALLOWED_TOOLS == {"query_metrics", "query_traces", "query_logs", "query_changes", "search_runbooks"}
+
+
+def test_malformed_calls_are_query_errors_and_audited() -> None:
+    box = ReadOnlyToolbox(FixtureTelemetry([]))
+    with pytest.raises(QueryError):
+        box.call("query_logs")
+    with pytest.raises(QueryError):
+        box.call("search_runbooks", query=5)
+    with pytest.raises(QueryError):
+        box.call("query_logs", start=T0, end=T0 + timedelta(minutes=1), bogus=1)
+    assert len(box.calls) == 3 and all(c.endswith(" REJECTED") for c in box.calls)
+    with pytest.raises(QueryError):
+        FixtureTelemetry([]).search_runbooks(None)  # type: ignore[arg-type]

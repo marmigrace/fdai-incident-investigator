@@ -6,6 +6,7 @@ investigator uses, and it refuses any tool name outside ALLOWED_TOOLS.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -87,6 +88,8 @@ class FixtureTelemetry:
 
     def search_runbooks(self, query: str, limit: int = 3) -> QueryResult:
         _check_limit(limit)
+        if not isinstance(query, str):
+            raise QueryError("query must be a string")
         needle = query.lower()
         hits = [
             e
@@ -110,8 +113,13 @@ class ReadOnlyToolbox:
         if "start" in kwargs:
             window = f" {_show(kwargs['start'])}..{_show(kwargs.get('end'))}"
         label = f"{tool}{window or ' ' + repr(kwargs.get('query'))}"
+        method = getattr(self.telemetry, tool)
         try:
-            result: QueryResult = getattr(self.telemetry, tool)(**kwargs)
+            try:
+                inspect.signature(method).bind(**kwargs)
+            except TypeError as exc:
+                raise QueryError(f"bad arguments for {tool}: {exc}") from None
+            result: QueryResult = method(**kwargs)
         except QueryError:
             self._calls.append(f"{label} REJECTED")
             raise

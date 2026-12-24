@@ -85,6 +85,8 @@ def _abstain_reason(ranked: tuple[Hypothesis, ...]) -> str:
 
 
 def investigate(alert: Alert, telemetry: FixtureTelemetry) -> Report:
+    if not alert.service.strip():
+        raise ValueError("alert service must not be blank")
     box = ReadOnlyToolbox(telemetry)
     gathered: dict[str, Evidence] = {}
     truncated = False

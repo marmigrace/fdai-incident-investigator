@@ -212,3 +212,10 @@ def test_render_escapes_control_characters_everywhere() -> None:
     assert all(ch == "\n" or ch.isprintable() for ch in out)
     assert not [ln for ln in out.splitlines() if ln.startswith(("  1. [0.99]", "FORGED", "REJECTED"))]
     assert "\\n" in out and "\\x1b" in out and "\\r" in out
+
+
+@pytest.mark.parametrize("service", ["", "   ", "\t"])
+def test_blank_alert_service_is_rejected(service: str) -> None:
+    _, tel = load_scenario("slow-dependency")
+    with pytest.raises(ValueError, match="alert service"):
+        investigate(Alert(service, *_win()), tel)
