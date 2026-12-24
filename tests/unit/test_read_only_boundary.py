@@ -145,7 +145,8 @@ def test_the_boundary_check_catches_more_escape_routes(snippet: str) -> None:
     assert _violations(snippet) != []
 
 
-@pytest.mark.parametrize("snippet", ["open('f')", "open('f', 'rb')", "import json", "from importlib import resources", "import importlib.resources",
+@pytest.mark.parametrize("snippet", ["open('f')", "open('f', 'rb')", "import json",
+                                     "from importlib import resources", "import importlib.resources",
                                      "getattr(x, 'name')", "print('x')", "print('x', file=sys.stderr)",
                                      "getattr(box, tool)", "io_open = 1", "x.read_text('utf-8')"])
 def test_the_boundary_check_allows_read_only_code(snippet: str) -> None:
