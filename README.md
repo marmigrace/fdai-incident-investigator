@@ -7,7 +7,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/lab-Forward--Deployed%20AI-2B6A8F?style=flat-square" alt="Forward-Deployed AI Lab">
-  <img src="https://img.shields.io/badge/status-proposal%2C%20no%20code%20yet-B26B00?style=flat-square" alt="Status: proposal, no code yet">
+  <img src="https://img.shields.io/badge/status-first%20slice%2C%20fixtures%20only-B26B00?style=flat-square" alt="Status: first slice, recorded fixtures only">
   <img src="https://img.shields.io/badge/data-synthetic%20only-A0473A?style=flat-square" alt="Data: synthetic only">
   <img src="https://img.shields.io/badge/project-Incident%20Investigator-5B6773?style=flat-square" alt="Project: Incident Investigator">
 </p>
@@ -25,9 +25,7 @@
 
 **At 2am, evidence beats confidence. It returns ranked hypotheses, each one backed. It changes nothing.**
 
-**Status:** Active. This is an architecture and contract proposal and nothing is implemented yet.
-
-Everything below is the plan. The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`.
+**Status:** Active. A first slice exists: a read-only investigator that replays recorded synthetic fixtures for the three fault scenarios. There is no live telemetry, no OpenTelemetry stack, no Azure adapter, no LangGraph flow and no real incident has been investigated. Everything else below is still the plan. The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`.
 
 *Where it's heading:* an investigator on-call engineers can lean on mid-incident, because it can only read and it always shows its working. It's the calm colleague you want at 2am, which, before coffee, isn't me.
 
@@ -62,9 +60,18 @@ Review the architecture, ADRs, contracts, threat model and milestones before imp
 
 ## Getting started
 
-There's nothing to run yet, so start by reading the [solution overview](docs/architecture/solution-overview.md), then the [architecture decisions](docs/adr/), [contracts](contracts/openapi.yaml), [threat model](docs/threat-model/README.md) and [milestones](docs/roadmap/milestones.md).
+Run the first slice offline (Python 3.12 and [uv](https://docs.astral.sh/uv/); no runtime dependencies):
 
-The [local development runbook](docs/runbooks/local-development.md) is the plan for once the sample stack exists. Start with `make up`, run the defined fault scenarios and `make eval`, then stop with `make down`.
+```bash
+uv sync --all-extras
+uv run fdai-investigate list
+uv run fdai-investigate investigate slow-dependency
+uv run fdai-investigate investigate db-pool-exhaustion --format json
+```
+
+It reads only recorded, synthetic fixtures and prints a timeline and ranked hypotheses, or abstains. Then read the [solution overview](docs/architecture/solution-overview.md), then the [architecture decisions](docs/adr/), [contracts](contracts/openapi.yaml), [threat model](docs/threat-model/README.md) and [milestones](docs/roadmap/milestones.md).
+
+The [local development runbook](docs/runbooks/local-development.md) has the replay commands. `make up` and `make down` still wait for the sample stack.
 
 ## Under the hood
 
@@ -107,7 +114,7 @@ Full breakdown: [milestones](docs/roadmap/milestones.md).
 
 ## Checks
 
-Run `make lint typecheck test` before you push. CI runs the baseline check on every pull request.
+Run `make lint typecheck test test-integration eval security-scan` before you push, or `python3 scripts/check.py` for the offline subset. CI runs the baseline check on every pull request.
 
 ## Contributing
 

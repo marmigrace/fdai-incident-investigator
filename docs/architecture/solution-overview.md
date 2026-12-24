@@ -8,3 +8,13 @@ Sample web -> checkout-api -> catalogue-api -> PostgreSQL/Redis; OpenTelemetry i
 
 ## Flow and safety
 Receive alert/time window -> query metrics -> retrieve traces/logs -> inspect deployment/config changes -> search runbooks -> rank/verify hypotheses -> timeline and draft report. Distinguish observed evidence from inference. Include fault scenarios for slow dependency, failed deployment and DB pool exhaustion. No write permission; future mutations would require separately reviewed approval integration.
+
+## Implemented first slice (FDAI-07)
+Status: implemented and mock-tested against recorded synthetic fixtures. Not measured on any real system and not independently reviewed.
+
+- `src/fdai_investigator/telemetry.py`: recorded-fixture adapter with five query methods only (`query_metrics`, `query_traces`, `query_logs`, `query_changes`, `search_runbooks`). `ReadOnlyToolbox` refuses every other tool name. Bounds: window at most 1 hour, 50 rows by default (200 maximum), text clipped to 300 characters; a hit cap sets `truncated`.
+- `src/fdai_investigator/rules.py` and `investigator.py`: fixed, deterministic rules. Each hypothesis carries supporting and conflicting evidence IDs, `is_inference`, confidence (conflicts subtract; evidence from a single kind is capped at 0.4; the maximum is 0.9) and recommended checks. The investigator abstains when the best confidence is below 0.5, when the top two are within 0.1, or when nothing supports any hypothesis. Claims that cite no evidence or unknown IDs are rejected and listed.
+- `src/fdai_investigator/cli.py`: `fdai-investigate list | investigate <scenario>`; output is deterministic.
+- Hypothesis output satisfies the published `contracts/hypothesis.schema.json` (checked by a contract test); the schema is unchanged.
+- Adapter boundary for FDAI-02 (eval) and FDAI-04 (workflow): `Report.to_dict()` is the only interface. No sibling-repo stub or call exists yet.
+- Not implemented: OpenTelemetry, Compose telemetry, Azure Monitor/KQL, Kubernetes, LangGraph, the API in `openapi.yaml`.

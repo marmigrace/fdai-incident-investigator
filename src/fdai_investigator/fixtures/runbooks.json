@@ -1,0 +1,8 @@
+[
+  {"id": "RB-001", "kind": "runbook", "name": "Slow dependency triage",
+   "text": "Slow dependency: compare caller and callee latency, then check callee saturation."},
+  {"id": "RB-002", "kind": "runbook", "name": "Failed deployment review",
+   "text": "Failed deployment: read rollout status and events, compare with the last good revision."},
+  {"id": "RB-003", "kind": "runbook", "name": "Database connection pool exhaustion",
+   "text": "Connection pool exhaustion: read pool size and its change history, look for long transactions."}
+]

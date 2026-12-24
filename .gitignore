@@ -9,3 +9,8 @@ CLAUDE.local.md
 # Build output and IDE folders (baseline BL-17)
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
