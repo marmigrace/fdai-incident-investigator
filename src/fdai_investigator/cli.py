@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from dataclasses import replace
 from datetime import datetime
 
@@ -33,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
         end: datetime = parse_ts(args.end) if args.end else alert.end
         report = investigate(replace(alert, start=start, end=end), telemetry)
     except (QueryError, ValueError) as exc:
-        print(f"error: {exc}")
+        print(f"error: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(report.to_dict(), indent=2, sort_keys=True) if args.format == "json" else report.render())
     return 0

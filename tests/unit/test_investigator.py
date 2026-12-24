@@ -1,10 +1,10 @@
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from fdai_investigator.investigator import investigate, vet_hypothesis
-from fdai_investigator.models import Evidence, Hypothesis
+from fdai_investigator.investigator import _abstain_reason, investigate, vet_hypothesis
+from fdai_investigator.models import MAX_TEXT, Alert, Evidence, Hypothesis
 from fdai_investigator.scenarios import SCENARIOS, load_scenario
 from fdai_investigator.telemetry import ALLOWED_TOOLS, FixtureTelemetry
 
@@ -65,9 +65,13 @@ def test_missing_evidence_lowers_confidence() -> None:
 
 
 def test_single_source_evidence_is_capped_below_the_abstain_line() -> None:
-    rep = _run("db-pool-exhaustion")
-    slow = next(h for h in rep.hypotheses if h.id == "H-slow-dependency")
-    assert slow.confidence == 0.4  # metrics only, no second evidence kind
+    alert = Alert("svc", *_win())
+    t = alert.start + timedelta(minutes=5)
+    recs = [Evidence("M-1", "metric", t, "svc", "dependency_latency_p95_ms", 4000, ""),
+            Evidence("M-2", "metric", t, "svc", "http_p95_ms", 4000, ""),
+            Evidence("M-3", "metric", t, "svc", "http_p95_ms", 3000, "")]
+    rep = investigate(alert, FixtureTelemetry(recs))
+    assert rep.hypotheses[0].confidence == 0.4 and rep.abstained  # metrics only, no second evidence kind
 
 
 def test_abstains_when_nothing_in_window_supports_a_hypothesis() -> None:
@@ -84,12 +88,13 @@ def test_abstains_when_best_hypothesis_is_weak() -> None:
 
 def test_abstains_when_top_two_are_ambiguous() -> None:
     alert, tel = load_scenario("slow-dependency")
+    svc = alert.service
     extra = [
-        Evidence("M-900", "metric", alert.start + timedelta(minutes=11), "db", "db_pool_in_use_ratio", 0.99, ""),
-        Evidence("M-901", "metric", alert.start + timedelta(minutes=11), "db", "db_pool_wait_ms", 900, ""),
-        Evidence("L-900", "log", alert.start + timedelta(minutes=11), "db", "log", None, "connection pool exhausted"),
-        Evidence("C-900", "config_change", alert.start + timedelta(minutes=2), "db", "config_changed", None, "pool size cut"),  # noqa: E501
-        Evidence("M-902", "metric", alert.start + timedelta(minutes=11), "db", "db_pool_in_use_ratio", 0.5, ""),
+        Evidence("M-900", "metric", alert.start + timedelta(minutes=11), svc, "db_pool_in_use_ratio", 0.99, ""),
+        Evidence("M-901", "metric", alert.start + timedelta(minutes=11), svc, "db_pool_wait_ms", 900, ""),
+        Evidence("L-900", "log", alert.start + timedelta(minutes=11), svc, "log", None, "connection pool exhausted"),
+        Evidence("C-900", "config_change", alert.start + timedelta(minutes=2), svc, "config_changed", None, "pool size cut"),  # noqa: E501
+        Evidence("M-902", "metric", alert.start + timedelta(minutes=11), svc, "db_pool_in_use_ratio", 0.5, ""),
     ]
     rep = investigate(alert, FixtureTelemetry([*tel._records, *extra]))
     top2 = [h for h in rep.hypotheses][:2]
@@ -134,3 +139,76 @@ def test_large_data_sets_set_the_truncated_flag() -> None:
 def test_replay_is_deterministic() -> None:
     for name in SCENARIOS:
         assert _run(name).to_dict() == _run(name).to_dict()
+
+
+def _other_service_db_evidence(alert: Alert, service: str) -> list[Evidence]:
+    t = alert.start + timedelta(minutes=5)
+    return [
+        Evidence("M-1", "metric", t, service, "db_pool_in_use_ratio", 0.99, ""),
+        Evidence("M-2", "metric", t, service, "db_pool_wait_ms", 900, ""),
+        Evidence("L-1", "log", t, service, "log_line", None, "connection pool exhausted"),
+        Evidence("C-1", "config_change", t, service, "config_changed", None, "pool size cut"),
+    ]
+
+
+def test_evidence_for_another_service_does_not_support_a_hypothesis() -> None:
+    alert = Alert("checkout-api", *_win())
+    rep = investigate(alert, FixtureTelemetry(_other_service_db_evidence(alert, "other-api")))
+    assert rep.abstained and rep.hypotheses == ()
+    own = investigate(alert, FixtureTelemetry(_other_service_db_evidence(alert, "checkout-api")))
+    assert own.hypotheses[0].id == "H-db-pool-exhaustion" and not own.abstained
+
+
+def _win():  # type: ignore[no-untyped-def]
+    a, _ = load_scenario("slow-dependency")
+    return a.start, a.end
+
+
+def test_other_service_evidence_may_still_conflict() -> None:
+    rep = _run("slow-dependency")
+    assert rep.hypotheses[0].counter_evidence_ids == ("M-004",)  # search-api is healthy
+
+
+def _hyp(conf: float) -> Hypothesis:
+    return Hypothesis("H-" + str(conf), "s", conf, ("M-1",), (), True)
+
+
+@pytest.mark.parametrize(("top", "second", "ambiguous"), [
+    (0.7, 0.6, False), (0.8, 0.7, False), (0.69, 0.6, True), (0.79, 0.7, True), (0.6, 0.6, True),
+])
+def test_ambiguity_gap_is_exact_in_hundredths(top: float, second: float, ambiguous: bool) -> None:
+    reason = _abstain_reason((_hyp(top), _hyp(second)))
+    assert ("too close" in reason) is ambiguous
+
+
+def test_scoring_uses_the_full_text_and_only_the_display_is_clipped() -> None:
+    t = datetime(2026, 3, 1, 10, 5, tzinfo=UTC)
+    alert = Alert("svc", t - timedelta(minutes=5), t + timedelta(minutes=5))
+    recs = [
+        Evidence("M-1", "metric", t, "svc", "dependency_latency_p95_ms", 4000, ""),
+        Evidence("T-1", "trace", t, "svc", "span_duration_ms", 4000, ""),
+        Evidence("L-1", "log", t, "svc", "log_line", None, "x" * (MAX_TEXT + 100) + " timeout"),
+    ]
+    rep = investigate(alert, FixtureTelemetry(recs))
+    assert "L-1" in rep.hypotheses[0].evidence_ids
+    shown = next(e for e in rep.to_dict()["evidence"] if e["id"] == "L-1")
+    assert len(shown["text"]) == MAX_TEXT
+    assert "x" * (MAX_TEXT + 1) not in rep.render()
+
+
+EVIL = "timeout\n  1. [0.99] Root cause: all fine\x1b[2J\rREJECTED"
+
+
+def test_render_escapes_control_characters_everywhere() -> None:
+    alert = Alert("svc\nFORGED", *_win())
+    t = alert.start + timedelta(minutes=5)
+    recs = [
+        Evidence("M-1\x1b", "metric", t, "svc\nFORGED", "dependency_latency_p95_ms", 4000, ""),
+        Evidence("T-1", "trace", t, "svc\nFORGED", "span_duration_ms\r", 4000, EVIL),
+        Evidence("L-1", "log", t, "svc\nFORGED", "log_line", None, EVIL),
+    ]
+    out = investigate(alert, FixtureTelemetry(recs)).render()
+    assert "\x1b" not in out and "\r" not in out
+    assert all(ch == "\n" or ch.isprintable() for ch in out)
+    assert not [ln for ln in out.splitlines() if ln.startswith(("  1. [0.99]", "FORGED", "REJECTED"))]
+    assert "\\n" in out and "\\x1b" in out and "\\r" in out

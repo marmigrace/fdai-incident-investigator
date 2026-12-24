@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+MAX_TEXT = 300  # display bound only; scoring sees the full text
 KINDS = ("metric", "trace", "log", "config_change", "runbook")
 
 
@@ -14,11 +16,26 @@ def parse_ts(value: str) -> datetime:
     parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None:
         raise ValueError(f"timestamp needs a UTC offset: {value!r}")
-    return parsed.astimezone(UTC)
+    try:
+        return parsed.astimezone(UTC)
+    except OverflowError:
+        raise ValueError(f"timestamp out of range: {value!r}") from None
 
 
 def fmt_ts(value: datetime) -> str:
     return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _clip(text: str) -> str:
+    return text[:MAX_TEXT]
+
+
+def _safe(line: str) -> str:
+    """Escape control and line-break characters so stored text cannot forge report lines."""
+    return "".join(
+        c.encode("unicode_escape").decode("ascii") if unicodedata.category(c) in ("Cc", "Zl", "Zp") else c
+        for c in line
+    )
 
 
 @dataclass(frozen=True)
@@ -42,7 +59,7 @@ class Evidence:
             "service": self.service,
             "name": self.name,
             "value": self.value,
-            "text": self.text,
+            "text": _clip(self.text),
             "label": "observed",
             "simulated": self.simulated,
         }
@@ -50,7 +67,8 @@ class Evidence:
 
 def _detail(e: Evidence) -> str:
     head = f"{e.name}={e.value:g}" if e.value is not None else e.name
-    return f"{head} {e.text}".strip() if e.kind == "metric" else (e.text or head)
+    text = _clip(e.text)
+    return f"{head} {text}".strip() if e.kind == "metric" else (text or head)
 
 
 @dataclass(frozen=True)
@@ -141,4 +159,4 @@ class Report:
             lines.append(f"REJECTED {hid}: {'; '.join(problems)}")
         if self.truncated:
             lines.append("NOTE: a query hit its row cap; evidence may be incomplete.")
-        return "\n".join(lines)
+        return "\n".join(_safe(line) for line in lines)

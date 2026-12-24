@@ -2,12 +2,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from fdai_investigator.models import Evidence, parse_ts
+from fdai_investigator.models import MAX_TEXT, Evidence, parse_ts
 from fdai_investigator.scenarios import load_scenario
 from fdai_investigator.telemetry import (
     ALLOWED_TOOLS,
     MAX_LIMIT,
-    MAX_TEXT,
     FixtureTelemetry,
     QueryError,
     ReadOnlyToolbox,
@@ -60,9 +59,42 @@ def test_exact_limit_is_not_flagged_truncated() -> None:
     assert len(res.items) == 5 and res.truncated is False
 
 
-def test_text_is_clipped() -> None:
+def test_text_is_not_clipped_by_the_adapter() -> None:
     tel = FixtureTelemetry([_metric(1, T0, "x" * 5000)])
-    assert len(tel.query_metrics(T0, T0 + timedelta(minutes=1)).items[0].text) == MAX_TEXT
+    assert len(tel.query_metrics(T0, T0 + timedelta(minutes=1)).items[0].text) == 5000
+    assert len(_metric(1, T0, "x" * 5000).to_dict()["text"]) == MAX_TEXT
+
+
+def test_duplicate_evidence_ids_are_rejected() -> None:
+    with pytest.raises(ValueError, match="duplicate evidence id M-1"):
+        FixtureTelemetry([_metric(1, T0), Evidence("M-1", "log", T0, "s", "n", None, "")])
+
+
+def test_naive_or_non_datetime_window_raises_query_error() -> None:
+    tel = FixtureTelemetry([])
+    naive = datetime(2026, 3, 1, 10, 0)
+    with pytest.raises(QueryError):
+        tel.query_metrics(naive, naive + timedelta(minutes=1))
+    with pytest.raises(QueryError):
+        tel.query_metrics(T0, "2026-03-01T10:05:00Z")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("limit", [True, False, 1.5, "5"])
+def test_non_integer_and_bool_limits_rejected(limit: object) -> None:
+    with pytest.raises(QueryError):
+        FixtureTelemetry([]).query_logs(T0, T0 + timedelta(minutes=1), limit=limit)  # type: ignore[arg-type]
+    with pytest.raises(QueryError):
+        FixtureTelemetry([]).search_runbooks("x", limit=limit)  # type: ignore[arg-type]
+
+
+def test_rejected_queries_are_in_the_audit_trail() -> None:
+    box = ReadOnlyToolbox(FixtureTelemetry([]))
+    with pytest.raises(QueryError):
+        box.call("query_logs", start=T0, end=T0 + timedelta(hours=2))
+    with pytest.raises(QueryError):
+        box.call("search_runbooks", query="x", limit=True)
+    assert len(box.calls) == 2
+    assert all(c.split()[0] in ALLOWED_TOOLS and c.endswith(" REJECTED") for c in box.calls)
 
 
 def test_special_characters_pass_through_as_data() -> None:

@@ -7,7 +7,7 @@ from fdai_investigator.scenarios import SCENARIOS, load_scenario
 
 EXPECTED_TOP = {
     "slow-dependency": ("H-slow-dependency", 0.8, "2026-03-01T10:01:00Z"),
-    "failed-deployment": ("H-failed-deployment", 0.8, "2026-03-01T10:04:00Z"),
+    "failed-deployment": ("H-failed-deployment", 0.69, "2026-03-01T10:04:00Z"),
     "db-pool-exhaustion": ("H-db-pool-exhaustion", 0.8, "2026-03-01T10:03:00Z"),
 }
 

@@ -33,10 +33,14 @@ def test_narrow_window_abstains(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 @pytest.mark.parametrize("args", [["--start", "2026-03-01T10:00:00Z", "--end", "2026-03-01T12:00:00Z"],
-                                  ["--start", "garbage"], ["--start", "2026-03-01T10:00:00"]])
+                                  ["--start", "garbage"], ["--start", "2026-03-01T10:00:00"],
+                                  ["--start", "0001-01-01T00:00:00+23:00"],
+                                  ["--end", "9999-12-31T23:59:59-23:00"]])
 def test_bad_window_exits_2(args: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["investigate", "slow-dependency", *args]) == 2
-    assert capsys.readouterr().out.startswith("error:")
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err.startswith("error:")
+    assert "Traceback" not in captured.err
 
 
 def test_unknown_scenario_rejected() -> None:

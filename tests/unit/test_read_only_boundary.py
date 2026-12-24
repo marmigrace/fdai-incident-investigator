@@ -3,7 +3,6 @@
 import ast
 import dataclasses
 import inspect
-import re
 from pathlib import Path
 
 import pytest
@@ -21,14 +20,45 @@ WRITE_VERBS = {
 }
 
 
-class _Words:
-    @staticmethod
-    def search(name: str) -> bool:
-        return bool(set(name.lower().split("_")) & WRITE_VERBS)
+FORBIDDEN_IMPORTS = {
+    "subprocess", "socket", "ssl", "http", "urllib", "requests", "httpx", "aiohttp", "os", "shutil",
+    "ftplib", "smtplib", "telnetlib", "ctypes", "multiprocessing", "builtins",
+}
+FORBIDDEN_CALLS = {"__import__", "eval", "exec", "compile", "import_module"}
+FORBIDDEN_METHODS = {"write_text", "write_bytes", "unlink", "rmdir", "rename", "touch", "mkdir",
+                     "write", "writelines", "system", "popen", "remove"}
 
 
-WRITE_WORDS = _Words()
-FORBIDDEN_IMPORTS = {"subprocess", "socket", "http", "urllib", "requests", "httpx", "os", "shutil", "ftplib", "smtplib"}
+def _has_write_verb(name: str) -> bool:
+    return bool(set(name.lower().split("_")) & WRITE_VERBS)
+
+
+def _violations(source: str) -> list[str]:
+    """Imports and calls that could reach the network, a process, or a file write."""
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found += [f"import {a.name}" for a in node.names if a.name.split(".")[0] in FORBIDDEN_IMPORTS]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0 and (node.module or "").split(".")[0] in FORBIDDEN_IMPORTS:
+                found.append(f"from {node.module} import")
+        elif isinstance(node, ast.Call):
+            fn = node.func
+            name = fn.id if isinstance(fn, ast.Name) else fn.attr if isinstance(fn, ast.Attribute) else ""
+            if name in FORBIDDEN_CALLS:
+                found.append(f"call {name}")
+            elif isinstance(fn, ast.Attribute) and name in FORBIDDEN_METHODS:
+                found.append(f"call .{name}")
+            elif name == "open":
+                mode_at = 0 if isinstance(fn, ast.Attribute) else 1  # Path.open(mode) vs open(file, mode)
+                mode = node.args[mode_at] if len(node.args) > mode_at else next(
+                    (k.value for k in node.keywords if k.arg == "mode"), None)
+                if mode is not None and not (
+                    isinstance(mode, ast.Constant) and isinstance(mode.value, str)
+                    and not set(mode.value) & set("wax+")
+                ):
+                    found.append("call open with a write or unknown mode")
+    return found
 
 
 def _public_methods(cls: type) -> set[str]:
@@ -41,7 +71,7 @@ def test_adapter_public_surface_equals_the_allowlist() -> None:
 
 def test_no_allowlisted_tool_or_toolbox_method_has_a_write_verb() -> None:
     names = set(ALLOWED_TOOLS) | _public_methods(ReadOnlyToolbox)
-    assert not [n for n in names if WRITE_WORDS.search(n)]
+    assert not [n for n in names if _has_write_verb(n)]
     assert all(n.startswith(("query_", "search_")) for n in ALLOWED_TOOLS)
 
 
@@ -50,7 +80,7 @@ def test_no_public_function_or_class_in_the_package_looks_like_remediation() -> 
     for mod in (investigator, models, rules, scenarios, telemetry):
         for name, obj in vars(mod).items():
             defined_here = getattr(obj, "__module__", None) == mod.__name__
-            if defined_here and not name.startswith("_") and WRITE_WORDS.search(name):
+            if defined_here and not name.startswith("_") and _has_write_verb(name):
                 offenders.append(f"{mod.__name__}.{name}")
     assert offenders == []
 
@@ -66,21 +96,25 @@ def test_remediation_tools_cannot_be_called(tool: str) -> None:
     assert box.calls == ()
 
 
-def test_source_imports_no_network_process_or_filesystem_write_modules() -> None:
-    found = set()
-    for path in SRC.glob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.Import):
-                found |= {a.name.split(".")[0] for a in node.names}
-            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-                found.add(node.module.split(".")[0])
-    assert found & FORBIDDEN_IMPORTS == set()
+@pytest.mark.parametrize("path", sorted(SRC.glob("*.py")), ids=lambda p: p.name)
+def test_source_has_no_network_process_write_or_dynamic_code(path: Path) -> None:
+    assert _violations(path.read_text()) == []
 
 
-def test_source_never_opens_files_for_writing() -> None:
-    for path in SRC.glob("*.py"):
-        text = path.read_text()
-        assert not re.search(r"\.write_text\(|\.write_bytes\(|open\([^)]*[\"'][wax+]", text), path.name
+@pytest.mark.parametrize("snippet", [
+    "import subprocess", "import os.path", "from urllib.request import urlopen", "from os import system",
+    "open('f', 'w')", "open('f', mode='a')", "open('f', 'r+')", "open('f', m)", "p.open('x')",
+    "p.write_text('x')", "p.unlink()", "__import__('os')", "eval('1')", "exec('x=1')",
+    "importlib.import_module('os')", "compile('1', 'f', 'eval')", "f.write('x')",
+])
+def test_the_boundary_check_catches_what_it_claims_to_catch(snippet: str) -> None:
+    assert _violations(snippet) != []
+
+
+@pytest.mark.parametrize("snippet", ["open('f')", "open('f', 'rb')", "from importlib import resources",
+                                     "import json", "x.read_text('utf-8')"])
+def test_the_boundary_check_allows_read_only_code(snippet: str) -> None:
+    assert _violations(snippet) == []
 
 
 def test_recorded_data_is_immutable() -> None:

@@ -16,7 +16,6 @@ from .models import Evidence, fmt_ts
 MAX_WINDOW = timedelta(hours=1)
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
-MAX_TEXT = 300
 ALLOWED_TOOLS = frozenset(
     {"query_metrics", "query_traces", "query_logs", "query_changes", "search_runbooks"}
 )
@@ -37,21 +36,31 @@ class QueryResult:
     truncated: bool
 
 
-def _clip(e: Evidence) -> Evidence:
-    if len(e.text) <= MAX_TEXT:
-        return e
-    return Evidence(e.id, e.kind, e.ts, e.service, e.name, e.value, e.text[:MAX_TEXT], e.simulated)
+def _check_limit(limit: int) -> None:
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIMIT:
+        raise QueryError(f"limit must be an integer 1..{MAX_LIMIT}, got {limit!r}")
+
+
+def _show(value: object) -> str:
+    return fmt_ts(value) if isinstance(value, datetime) and value.tzinfo else repr(value)
 
 
 class FixtureTelemetry:
     """Serves recorded evidence. Query methods only; nothing here changes state."""
 
     def __init__(self, records: Iterable[Evidence]) -> None:
-        self._records = tuple(sorted(records, key=lambda e: (e.ts or _EPOCH, e.id)))
+        ordered = tuple(sorted(records, key=lambda e: (e.ts or _EPOCH, e.id)))
+        ids = [e.id for e in ordered]
+        dupes = sorted({i for i in ids if ids.count(i) > 1})
+        if dupes:
+            raise ValueError(f"duplicate evidence id {', '.join(dupes)}")
+        self._records = ordered
 
     def _select(self, kind: str, start: datetime, end: datetime, limit: int) -> QueryResult:
-        if not 1 <= limit <= MAX_LIMIT:
-            raise QueryError(f"limit must be 1..{MAX_LIMIT}, got {limit}")
+        _check_limit(limit)
+        for bound in (start, end):
+            if not isinstance(bound, datetime) or bound.utcoffset() is None:
+                raise QueryError("window bounds must be datetimes with a UTC offset")
         if end <= start:
             raise QueryError("window end must be after start")
         if end - start > MAX_WINDOW:
@@ -59,7 +68,7 @@ class FixtureTelemetry:
         hits: list[Evidence] = []
         for e in self._records:
             if e.kind == kind and e.ts is not None and start <= e.ts < end:
-                hits.append(_clip(e))
+                hits.append(e)
                 if len(hits) > limit:
                     break
         return QueryResult(tuple(hits[:limit]), len(hits) > limit)
@@ -77,11 +86,10 @@ class FixtureTelemetry:
         return self._select("config_change", start, end, limit)
 
     def search_runbooks(self, query: str, limit: int = 3) -> QueryResult:
-        if not 1 <= limit <= MAX_LIMIT:
-            raise QueryError(f"limit must be 1..{MAX_LIMIT}, got {limit}")
+        _check_limit(limit)
         needle = query.lower()
         hits = [
-            _clip(e)
+            e
             for e in self._records
             if e.kind == "runbook" and needle in f"{e.name} {e.text}".lower()
         ]
@@ -100,9 +108,14 @@ class ReadOnlyToolbox:
             raise ToolNotAllowed(f"tool {tool!r} is not in the read-only allowlist")
         window = ""
         if "start" in kwargs:
-            window = f" {fmt_ts(kwargs['start'])}..{fmt_ts(kwargs['end'])}"
-        result: QueryResult = getattr(self.telemetry, tool)(**kwargs)
-        self._calls.append(f"{tool}{window or ' ' + repr(kwargs.get('query'))}")
+            window = f" {_show(kwargs['start'])}..{_show(kwargs.get('end'))}"
+        label = f"{tool}{window or ' ' + repr(kwargs.get('query'))}"
+        try:
+            result: QueryResult = getattr(self.telemetry, tool)(**kwargs)
+        except QueryError:
+            self._calls.append(f"{label} REJECTED")
+            raise
+        self._calls.append(label)
         return result
 
     @property

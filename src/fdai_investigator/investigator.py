@@ -34,12 +34,14 @@ def _matching(signal: Signal, evidence: tuple[Evidence, ...]) -> list[str]:
     return [e.id for e in evidence if signal.matches(e)]
 
 
-def _score(rule: Rule, evidence: tuple[Evidence, ...]) -> Hypothesis | None:
+def _score(rule: Rule, evidence: tuple[Evidence, ...], service: str) -> Hypothesis | None:
+    """Support must come from the alerted service. Conflict may come from any service."""
+    own = tuple(e for e in evidence if e.service == service)
     support_ids: set[str] = set()
     got = total = 0
     for s in rule.support:
         total += s.weight
-        ids = _matching(s, evidence)
+        ids = _matching(s, own)
         if ids:
             got += s.weight
             support_ids.update(ids)
@@ -53,7 +55,7 @@ def _score(rule: Rule, evidence: tuple[Evidence, ...]) -> Hypothesis | None:
             conflicts += 1
             counter_ids.update(ids)
     confidence = got / total - CONFLICT_PENALTY * conflicts
-    kinds = {e.kind for e in evidence if e.id in support_ids}
+    kinds = {e.kind for e in own if e.id in support_ids}
     if len(kinds) < 2:
         confidence = min(confidence, SINGLE_SOURCE_CAP)
     confidence = round(max(0.0, min(confidence, MAX_CONFIDENCE)), 2)
@@ -68,6 +70,20 @@ def _score(rule: Rule, evidence: tuple[Evidence, ...]) -> Hypothesis | None:
     )
 
 
+def _abstain_reason(ranked: tuple[Hypothesis, ...]) -> str:
+    """Empty when the top hypothesis stands. Compares in whole hundredths, not floats."""
+    if not ranked:
+        return "no hypothesis has supporting evidence in the window"
+    top = round(ranked[0].confidence * 100)
+    if top < round(ABSTAIN_BELOW * 100):
+        return f"best confidence {ranked[0].confidence:.2f} is below {ABSTAIN_BELOW}"
+    if len(ranked) > 1:
+        second = round(ranked[1].confidence * 100)
+        if second >= round(ABSTAIN_BELOW * 100) and top - second < round(AMBIGUOUS_GAP * 100):
+            return "top two hypotheses are too close to separate"
+    return ""
+
+
 def investigate(alert: Alert, telemetry: FixtureTelemetry) -> Report:
     box = ReadOnlyToolbox(telemetry)
     gathered: dict[str, Evidence] = {}
@@ -78,7 +94,7 @@ def investigate(alert: Alert, telemetry: FixtureTelemetry) -> Report:
         gathered.update((e.id, e) for e in result.items)
     telemetry_evidence = tuple(gathered.values())
 
-    scored = [(rule, _score(rule, telemetry_evidence)) for rule in RULES]
+    scored = [(rule, _score(rule, telemetry_evidence, alert.service)) for rule in RULES]
     hypotheses: list[Hypothesis] = []
     for rule, h in scored:
         if h is None:
@@ -102,16 +118,7 @@ def investigate(alert: Alert, telemetry: FixtureTelemetry) -> Report:
             accepted.append(h)
     ranked = tuple(sorted(accepted, key=lambda h: (-h.confidence, h.id)))
 
-    reason = ""
-    if not ranked:
-        reason = "no hypothesis has supporting evidence in the window"
-    elif ranked[0].confidence < ABSTAIN_BELOW:
-        reason = f"best confidence {ranked[0].confidence:.2f} is below {ABSTAIN_BELOW}"
-    elif len(ranked) > 1 and (
-        ranked[1].confidence >= ABSTAIN_BELOW
-        and ranked[0].confidence - ranked[1].confidence < AMBIGUOUS_GAP
-    ):
-        reason = "top two hypotheses are too close to separate"
+    reason = _abstain_reason(ranked)
 
     evidence = tuple(sorted(gathered.values(), key=lambda e: e.id))
     timeline = tuple(sorted((e for e in evidence if e.ts), key=lambda e: (e.ts, e.id)))
