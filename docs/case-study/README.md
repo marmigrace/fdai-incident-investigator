@@ -1,6 +1,6 @@
 # Case study status
 
-Not implemented. After measured fault scenarios, document expected evidence, diagnosis method, top-k accuracy, evidence coverage, latency/cost, limitations, and reproducible local demonstration. Distinguish observed evidence from inference.
+Not published yet. The first slice is built, on synthetic fixtures only. After measured fault scenarios, document expected evidence, diagnosis method, top-k accuracy, evidence coverage, latency/cost, limitations, and reproducible local demonstration. Distinguish observed evidence from inference.
 
 ## Draft status (FDAI-07 first slice)
 Only recorded synthetic fixtures were replayed, so nothing here is a measured result for a real system.
