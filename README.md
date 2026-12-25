@@ -12,70 +12,110 @@
   <img src="https://img.shields.io/badge/project-Incident%20Investigator-5B6773?style=flat-square" alt="Project: Incident Investigator">
 </p>
 
-<p align="center">
-  <a href="#why-this-exists">Why</a> |
-  <a href="#how-it-will-work">How it works</a> |
-  <a href="#guardrails">Guardrails</a> |
-  <a href="#getting-started">Getting started</a> |
-  <a href="#roadmap">Roadmap</a> |
-  <a href="#repository-map">Map</a> |
-  <a href="#contributing">Contributing</a> |
-  <a href="#part-of-the-forward-deployed-ai-lab">The lab</a>
-</p>
-
 **At 2am, evidence beats confidence. It returns ranked hypotheses, each one backed. It changes nothing.**
 
-**Status:** Active. A first slice exists: a read-only investigator that replays recorded synthetic fixtures for the three fault scenarios. There is no live telemetry, no OpenTelemetry stack, no Azure adapter, no LangGraph flow and no real incident has been investigated. Everything else below is still the plan. The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`.
+**Status:** Active. The first slice works locally: it replays recorded, synthetic evidence for three faults and returns ranked hypotheses, or abstains. Fixed rules do the ranking, with no AI model. It has never read live telemetry or investigated a real incident.
+
+The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`.
 
 *Where it's heading:* an investigator on-call engineers can lean on mid-incident, because it can only read and it always shows its working. It's the calm colleague you want at 2am, which, before coffee, isn't me.
+
+## Contents
+
+- [Why this exists](#why-this-exists)
+- [How it works](#how-it-works)
+- [Guardrails](#guardrails)
+- [Stack](#stack)
+- [Roadmap](#roadmap)
+- [Getting started](#getting-started)
+- [Repository map](#repository-map)
+- [Under the hood](#under-the-hood)
+- [Checks](#checks)
+- [Contributing](#contributing)
+- [Security](#security)
+- [Licence](#licence)
+- [Part of the Forward-Deployed AI Lab](#part-of-the-forward-deployed-ai-lab)
 
 ## Why this exists
 
 At 2am, the most dangerous thing an AI assistant can do is sound confident. Incident tools that guess a root cause, or worse, start changing things, make a bad night longer.
 
-This investigator is designed to be read-only. It will gather metrics, traces, logs, recent changes and runbooks, then return ranked hypotheses that each cite evidence and counter-evidence. "Insufficient evidence" will be a valid answer.
+This investigator is read-only. It gathers metrics, traces, logs, recent changes and runbooks, then returns ranked hypotheses that each cite the evidence for and against them. "Insufficient evidence" is a valid answer.
 
-## How it will work
+## How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/readme-flow-dark.excalidraw.svg">
   <img alt="Flow from left to right: an alert and its time window, then metrics, traces and logs, then deployments and configuration changes, then a runbook search, ending in ranked hypotheses, a timeline and a draft report." src="./docs/diagrams/readme-flow-light.excalidraw.svg">
 </picture>
 
-The first slice will run the slow-dependency scenario, gather mocked and OpenTelemetry evidence, rank hypotheses and emit a timeline. The failed-deployment and DB pool scenarios are tested after that.
+The diagram shows the full design. This is what exists today:
+
+| Step | Today | Planned |
+|---|---|---|
+| Alert | Three recorded scenarios: slow dependency, failed deployment and database pool exhaustion | Alerts from a sample microservice stack |
+| Evidence | Recorded metrics, traces, logs, changes and runbooks | OpenTelemetry, then Azure Monitor and Log Analytics |
+| Access | Five read-only queries. Any other tool name is refused | Read-only KQL and Kubernetes access |
+| Ranking | Fixed rules. Evidence against a hypothesis lowers its confidence | A LangGraph investigation flow |
+| Abstaining | When confidence is below 0.5, or the top two are within 0.1 | |
+| Output | A timeline and ranked hypotheses, as text or JSON | An API and a dashboard |
 
 ## Guardrails
 
-- The MVP has no cluster write permission. KQL and Kubernetes access are read-only.
-- Hypotheses must cite evidence and counter-evidence.
+- The investigator has no write permission. It can only read evidence.
+- A claim that cites no evidence, or evidence that doesn't exist, is rejected.
 - Observed evidence is kept distinct from inference.
-- Any future mutation needs a separately reviewed approval integration.
-- Synthetic services and fault scenarios only: slow dependency, failed deployment, DB pool exhaustion.
+- Any future change to a system needs a separately reviewed approval integration.
+- Synthetic services and fault scenarios only.
 
-## Planned stack
+## Stack
 
-Python 3.12, LangGraph, OpenTelemetry and Docker Compose substitutes, with Azure Monitor, Application Insights and Log Analytics adapters.
+**In use:** Python 3.12, uv, pytest, Ruff and mypy. The slice has no runtime dependencies.
 
-Review the architecture, ADRs, contracts, threat model and milestones before implementing.
+**Planned:** LangGraph, FastAPI, Pydantic, PostgreSQL, OpenTelemetry, a Docker Compose sample stack, and adapters for Azure Monitor, Application Insights and Log Analytics.
+
+## Roadmap
+
+| | Milestone | State |
+|---|---|---|
+| **M1** | Read-only trust boundary, contracts, fault scenarios, ADRs and retention | Written. The reviews are still open |
+| **M2** | Synthetic microservices, local telemetry, CI gates and runbooks | CI and the runbook are built. The sample services and telemetry are planned |
+| **M3** | First slice: gather evidence, rank hypotheses and emit a timeline | Built for all three scenarios, on recorded evidence. OpenTelemetry evidence is still to come |
+| **M4** | Azure Monitor adapters, evaluation, AKS deployment and a dashboard | Planned |
+
+The full breakdown is in the [milestones](docs/roadmap/milestones.md).
 
 ## Getting started
 
-Run the first slice offline (Python 3.12 and [uv](https://docs.astral.sh/uv/); no runtime dependencies):
+You need [uv](https://docs.astral.sh/uv/). It installs Python 3.12 and the pinned dependencies for you. After that, the slice runs offline and writes no files.
 
-```bash
+```sh
 uv sync --all-extras
 uv run fdai-investigate list
 uv run fdai-investigate investigate slow-dependency
 uv run fdai-investigate investigate db-pool-exhaustion --format json
 ```
 
-It reads only recorded, synthetic fixtures and prints a timeline and ranked hypotheses, or abstains. Then read the [solution overview](docs/architecture/solution-overview.md), then the [architecture decisions](docs/adr/), [contracts](contracts/openapi.yaml), [threat model](docs/threat-model/README.md) and [milestones](docs/roadmap/milestones.md).
+The slow-dependency run prints a timeline and one hypothesis at 0.80 confidence, with six pieces of evidence for it and one against. The confidence comes from fixed rules. It is not a measured accuracy.
 
-The [local development runbook](docs/runbooks/local-development.md) has the replay commands. `make up` and `make down` still wait for the sample stack.
+The [local development runbook](docs/runbooks/local-development.md) shows how to narrow the time window, which can make the investigator abstain.
+
+## Repository map
+
+| Read | Why |
+|---|---|
+| [`src/fdai_investigator/`](src/fdai_investigator/) and [`tests/`](tests/) | The investigator, its recorded evidence and its tests |
+| [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
+| [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
+| Contracts | [`hypothesis.schema.json`](contracts/hypothesis.schema.json), which the output satisfies, and [`openapi.yaml`](contracts/openapi.yaml), a proposal |
+| [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
+| [Case study requirements](docs/case-study/README.md) | What a published case study must show |
+| [Local development](docs/runbooks/local-development.md) | How to run the slice, and its limits |
+| [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | How to propose changes and report issues |
 
 ## Under the hood
 
-Five design decisions are already written down as proposed ADRs:
+Five design decisions are written down as proposed ADRs. Some describe parts that aren't built yet:
 
 | Decision | What was chosen |
 |---|---|
@@ -85,44 +125,25 @@ Five design decisions are already written down as proposed ADRs:
 | [Observability](docs/adr/0004-observability.md) | OpenTelemetry standard instrumentation, Azure Monitor adapters and structured trace/evidence IDs |
 | [Evidence and API contracts](docs/adr/0005-contracts.md) | OpenAPI 3.1 for investigation APIs |
 
-The quality gates already in `.github/workflows/` are CI, CodeQL code scanning, container image scanning and a release workflow. Most jobs only do real work once code exists. A dev container, Docker Compose file and `.env.example` are ready for local development.
-
-The project is meant to show SRE and observability, OpenTelemetry instrumentation, KQL and Azure Monitor, evidence-ranked root-cause analysis and least privilege.
-
-## Roadmap
-
-| | Milestone |
-|---|---|
-| **M1** | Review read-only trust boundary, telemetry/evidence contracts, fault scenarios, ADRs and retention |
-| **M2** | Instrument synthetic microservices and local Compose telemetry; add CI/security gates and runbooks |
-| **M3** | First slice: run slow-dependency scenario, gather mocked/OTel evidence, rank hypotheses, emit timeline; test failed-deployment and DB pool scenarios |
-| **M4** | Add Azure Monitor/KQL adapters, evaluation, AKS/Bicep deployment and operational dashboard. Keep runtime read-only |
-
-Full breakdown: [milestones](docs/roadmap/milestones.md).
-
-## Repository map
-
-| Read | Why |
-|---|---|
-| [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
-| [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
-| Contracts | [`hypothesis.schema.json`](contracts/hypothesis.schema.json), [`openapi.yaml`](contracts/openapi.yaml) |
-| [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
-| [Case study requirements](docs/case-study/README.md) | What a published case study must show |
-| Runbooks | [local development](docs/runbooks/local-development.md) |
-| [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | How to propose changes and report issues |
-
 ## Checks
 
-Run `make lint typecheck test test-integration eval security-scan` before you push, or `python3 scripts/check.py` for the offline subset. CI runs the baseline check on every pull request.
+```sh
+python3 scripts/check.py
+```
+
+This checks local Markdown links, lint, types and tests. CI repeats the lint, type and test steps on every pull request, and adds a dependency audit and a secret scan. CodeQL and container scanning are started by hand.
 
 ## Contributing
 
-This is a solo-maintained repository. Raise an issue first, then open a pull request that closes it. Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before you start. Report vulnerabilities as [SECURITY.md](SECURITY.md) describes.
+This is a solo-maintained repository. Raise an issue first, then open a pull request that closes it. Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before you start.
+
+## Security
+
+Report a suspected vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## Licence
 
-No licence is granted. All rights reserved.
+Released under the [MIT License](LICENSE).
 
 ## Part of the Forward-Deployed AI Lab
 
