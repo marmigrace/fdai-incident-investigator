@@ -11,6 +11,6 @@ Only recorded synthetic fixtures were replayed, so nothing here is a measured re
 | failed-deployment | failed deployment | 0.69 | same file, own row |
 | db-pool-exhaustion | DB pool exhaustion | 0.80 | same |
 
-Support evidence must come from the alerted service, while conflict evidence may come from any service. That is conservative: it can lower confidence and never raises it. This is why failed-deployment is 0.69.
+Support evidence must come from the alerted service, while conflict evidence may come from any service. That is conservative: it can lower confidence and never raises it, which is why failed-deployment is 0.69. An answer must also stand on the alerted service's own evidence, so evidence elsewhere can't produce an answer that this service's evidence would not give.
 
 These pass because the fixtures and rules were written together. They show the logic works as designed. They are not accuracy, latency or cost measurements and do not show real incident recovery. Top-k accuracy on unseen scenarios is not measured.
