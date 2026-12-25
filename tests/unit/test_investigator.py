@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from fdai_investigator.investigator import _abstain_reason, investigate, vet_hypothesis
+from fdai_investigator.investigator import _abstain_reason, _decide, investigate, vet_hypothesis
 from fdai_investigator.models import MAX_TEXT, Alert, Evidence, Hypothesis
 from fdai_investigator.scenarios import SCENARIOS, load_scenario
 from fdai_investigator.telemetry import ALLOWED_TOOLS, FixtureTelemetry
@@ -133,6 +133,7 @@ def test_large_data_sets_set_the_truncated_flag() -> None:
              for i in range(10_000)]
     rep = investigate(alert, FixtureTelemetry([*tel._records, *noise]))
     assert rep.truncated is True
+    assert rep.abstained and "row cap" in rep.abstain_reason
     assert len([e for e in rep.evidence if e.kind == "metric"]) <= 50
 
 
@@ -219,3 +220,43 @@ def test_blank_alert_service_is_rejected(service: str) -> None:
     _, tel = load_scenario("slow-dependency")
     with pytest.raises(ValueError, match="alert service"):
         investigate(Alert(service, *_win()), tel)
+
+
+def _ambiguous(alert: Alert, tel: FixtureTelemetry) -> list[Evidence]:
+    """Equal support for a slow dependency and for an exhausted pool, all from the alerted service."""
+    t = alert.start + timedelta(minutes=11)
+    keep = [e for e in tel._records if e.service in (alert.service, "")]
+    return [
+        *keep,
+        Evidence("M-900", "metric", t, alert.service, "db_pool_in_use_ratio", 0.99, ""),
+        Evidence("M-901", "metric", t, alert.service, "db_pool_wait_ms", 900, ""),
+        Evidence("L-900", "log", t, alert.service, "log", None, "connection pool exhausted"),
+        Evidence("C-900", "config_change", t, alert.service, "config_changed", None, "pool size cut"),
+    ]
+
+
+@pytest.mark.parametrize(("name", "value"), [("db_pool_in_use_ratio", 0.5), ("dependency_latency_p95_ms", 200)])
+def test_a_healthy_metric_elsewhere_cannot_turn_an_abstention_into_an_answer(name: str, value: float) -> None:
+    alert, tel = load_scenario("slow-dependency")
+    base = _ambiguous(alert, tel)
+    assert "too close" in investigate(alert, FixtureTelemetry(base)).abstain_reason
+    elsewhere = Evidence("M-950", "metric", alert.start + timedelta(minutes=12), "reporting-api", name, value, "")
+    rep = investigate(alert, FixtureTelemetry([*base, elsewhere]))
+    assert round(rep.hypotheses[0].confidence - rep.hypotheses[1].confidence, 2) >= 0.1  # the penalty opened a gap
+    assert rep.abstained and "too close" in rep.abstain_reason
+
+
+def test_abstains_when_other_services_change_which_hypothesis_is_first() -> None:
+    own = (replace(_hyp(0.9), id="H-a"), replace(_hyp(0.75), id="H-b"))
+    final = (replace(_hyp(0.75), id="H-b"), replace(_hyp(0.5), id="H-a"))
+    assert "changes which hypothesis" in _decide(final, own, False)
+    assert _decide(own, own, False) == ""
+
+
+def test_render_escapes_invisible_and_bidirectional_characters() -> None:
+    t = datetime(2026, 3, 1, 10, 5, tzinfo=UTC)
+    alert = Alert("svc", t - timedelta(minutes=5), t + timedelta(minutes=5))
+    text = "time\u200bout \u202eevil\u2066 \ufeff \ud800 \u3164 \u034f \ufe0f"
+    out = investigate(alert, FixtureTelemetry([Evidence("L-1", "log", t, "svc", "log", None, text)])).render()
+    assert not set("\u200b\u202e\u2066\ufeff\ud800\u3164\u034f\ufe0f") & set(out)
+    assert "\\u202e" in out and out.encode("utf-8")

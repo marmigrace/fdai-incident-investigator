@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -30,10 +29,16 @@ def _clip(text: str) -> str:
     return text[:MAX_TEXT]
 
 
+# Characters Python calls printable that still show as nothing: fillers, joiners and variation selectors.
+_BLANK = frozenset(map(chr, (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0, *range(0x180B, 0x1810),
+                             *range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0))))
+
+
 def _safe(line: str) -> str:
-    """Escape control and line-break characters so stored text cannot forge report lines."""
+    """Escape control, line-break and invisible formatting characters (such as bidi overrides and zero-width
+    spaces), so stored text cannot forge or visually reorder report lines."""
     return "".join(
-        c.encode("unicode_escape").decode("ascii") if unicodedata.category(c) in ("Cc", "Zl", "Zp") else c
+        c.encode("unicode_escape").decode("ascii") if not c.isprintable() or c in _BLANK else c
         for c in line
     )
 

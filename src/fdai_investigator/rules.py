@@ -2,9 +2,42 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from .models import Evidence
+
+_NEGATION = frozenset({"no", "not", "never", "without", "zero", "none"})
+_NEGATION_REACH = 3  # words before the phrase, within the same clause
+_CLAUSE = re.compile(r"[;:,\n]+|\.(?!\d)")
+_WORD = re.compile(r"\d+(?:\.\d+)+|[^\W_]+")
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_FALSE_VALUE = re.compile(r"\s*[:=]\s*(?:none|false|no|0)\b(?!\.\d)", re.IGNORECASE)
+
+
+def _clauses(text: str) -> list[str]:
+    text = re.sub(r"n['\u2019]t\b", " not", text, flags=re.IGNORECASE)
+    text = _FALSE_VALUE.sub(" isfalse ", text)
+    return [" ".join(_WORD.findall(c)) for c in _CLAUSE.split(text.lower())]
+
+
+def mentions(text: str, phrase: str, unless: tuple[str, ...] = ()) -> bool:
+    """True when the text states the phrase, starting on a word, and does not negate it.
+
+    Heuristic: it reads "no timeout", "0 timeouts" and "timeout: none" as negated, and splits names such as
+    SocketTimeoutException. Negation further away, or phrased another way after the phrase, is missed.
+    """
+    phrase = phrase.lower()
+    for words in _clauses(text) + _clauses(_CAMEL.sub(" ", text)):
+        for other in unless:
+            words = re.sub(rf"\b{re.escape(other)}s?\b", " ", words)
+        for hit in re.finditer(rf"\b{re.escape(phrase)}(\w*)", words):
+            before = words[: hit.start()].split()[-_NEGATION_REACH:]
+            none_counted = before[-1:] == ["0"] and hit.group(1) == "s"
+            is_false = words[hit.end() :].split()[:1] == ["isfalse"]
+            if not (_NEGATION & set(before) or none_counted or is_false):
+                return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -13,6 +46,7 @@ class Signal:
     weight: int = 1
     name: str | None = None
     contains: str | None = None
+    unless: tuple[str, ...] = ()  # longer phrases that only look like `contains`
     min_value: float | None = None
     max_value: float | None = None  # exclusive upper bound
 
@@ -21,7 +55,7 @@ class Signal:
             return False
         if self.name is not None and e.name != self.name:
             return False
-        if self.contains is not None and self.contains.lower() not in e.text.lower():
+        if self.contains is not None and not mentions(e.text, self.contains, self.unless):
             return False
         if self.min_value is not None and (e.value is None or e.value < self.min_value):
             return False
@@ -82,7 +116,7 @@ RULES = (
             Signal("metric", 2, name="db_pool_in_use_ratio", min_value=0.95),
             Signal("metric", 2, name="db_pool_wait_ms", min_value=500),
             Signal("log", 2, contains="connection pool exhausted"),
-            Signal("config_change", 1, contains="pool"),
+            Signal("config_change", 1, contains="pool", unless=("thread pool", "worker pool", "node pool")),
         ),
         conflict=(Signal("metric", name="db_pool_in_use_ratio", max_value=0.7),),
         runbook_term="connection pool",

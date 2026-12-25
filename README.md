@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
-  <img src="assets/readme/hero-light.svg" width="100%" alt="Incident Investigator, part of the Forward-Deployed AI Lab: read-only, evidence-backed incident investigation for an instrumented sample microservice app. From an alert and time window it reads metrics, traces, logs, changes and runbooks, and returns ranked hypotheses that each cite evidence.">
+  <img src="assets/readme/hero-light.svg" width="100%" alt="Incident Investigator, part of the Forward-Deployed AI Lab: read-only, evidence-backed incident investigation, replayed on recorded synthetic telemetry. From an alert and time window it reads metrics, traces, logs, changes and runbooks, and returns ranked hypotheses that each cite evidence.">
 </picture>
 
 <h1 align="center">Incident Investigator</h1>
@@ -54,7 +54,7 @@ The diagram shows the full design. This is what exists today:
 | Evidence | Recorded metrics, traces, logs, changes and runbooks | OpenTelemetry, then Azure Monitor and Log Analytics |
 | Access | Five read-only queries. Any other tool name is refused | Read-only KQL and Kubernetes access |
 | Ranking | Fixed rules. Evidence against a hypothesis lowers its confidence | A LangGraph investigation flow |
-| Abstaining | When confidence is below 0.5, or the top two are within 0.1 | |
+| Abstaining | When confidence is below 0.5, the top two are within 0.1, a query hits its row cap, or the answer depends on evidence from another service | |
 | Output | A timeline and ranked hypotheses, as text or JSON | An API and a dashboard |
 
 ## Guardrails

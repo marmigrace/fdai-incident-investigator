@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 
 from .models import Alert, Evidence, Hypothesis, Report
 from .rules import RULES, Rule, Signal
@@ -34,7 +34,9 @@ def _matching(signal: Signal, evidence: tuple[Evidence, ...]) -> list[str]:
     return [e.id for e in evidence if signal.matches(e)]
 
 
-def _score(rule: Rule, evidence: tuple[Evidence, ...], service: str) -> Hypothesis | None:
+def _score(
+    rule: Rule, evidence: tuple[Evidence, ...], service: str, *, own_conflicts_only: bool = False
+) -> Hypothesis | None:
     """Support must come from the alerted service. Conflict may come from any service."""
     own = tuple(e for e in evidence if e.service == service)
     support_ids: set[str] = set()
@@ -50,7 +52,7 @@ def _score(rule: Rule, evidence: tuple[Evidence, ...], service: str) -> Hypothes
     counter_ids: set[str] = set()
     conflicts = 0
     for s in rule.conflict:
-        ids = _matching(s, evidence)
+        ids = _matching(s, own if own_conflicts_only else evidence)
         if ids:
             conflicts += 1
             counter_ids.update(ids)
@@ -82,6 +84,25 @@ def _abstain_reason(ranked: tuple[Hypothesis, ...]) -> str:
         if second >= round(ABSTAIN_BELOW * 100) and top - second < round(AMBIGUOUS_GAP * 100):
             return "top two hypotheses are too close to separate"
     return ""
+
+
+def _decide(ranked: tuple[Hypothesis, ...], own_ranked: tuple[Hypothesis, ...], truncated: bool) -> str:
+    """Reason to abstain, or empty.
+
+    Another service's evidence may weaken an answer but never create one
+    that the alerted service's own evidence would not give. So the answer has to stand on the
+    alerted service's own evidence first, and again once conflicts from every service are counted.
+    """
+    if truncated:
+        return "a query hit its row cap, so evidence may be missing"
+    reason = _abstain_reason(own_ranked) or _abstain_reason(ranked)
+    if not reason and own_ranked[0].id != ranked[0].id:
+        return "evidence from other services changes which hypothesis ranks first"
+    return reason
+
+
+def _rank(hypotheses: Iterable[Hypothesis]) -> tuple[Hypothesis, ...]:
+    return tuple(sorted(hypotheses, key=lambda h: (-h.confidence, h.id)))
 
 
 def investigate(alert: Alert, telemetry: FixtureTelemetry) -> Report:
@@ -118,9 +139,12 @@ def investigate(alert: Alert, telemetry: FixtureTelemetry) -> Report:
             rejected.append((h.id, problems))
         else:
             accepted.append(h)
-    ranked = tuple(sorted(accepted, key=lambda h: (-h.confidence, h.id)))
+    ranked = _rank(accepted)
+    accepted_ids = {h.id for h in accepted}
+    own = (_score(rule, telemetry_evidence, alert.service, own_conflicts_only=True) for rule in RULES)
+    own_ranked = _rank(h for h in own if h is not None and h.id in accepted_ids)
 
-    reason = _abstain_reason(ranked)
+    reason = _decide(ranked, own_ranked, truncated)
 
     evidence = tuple(sorted(gathered.values(), key=lambda e: e.id))
     timeline = tuple(sorted((e for e in evidence if e.ts), key=lambda e: (e.ts, e.id)))

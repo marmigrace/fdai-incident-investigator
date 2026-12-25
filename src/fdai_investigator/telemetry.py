@@ -7,6 +7,7 @@ investigator uses, and it refuses any tool name outside ALLOWED_TOOLS.
 from __future__ import annotations
 
 import inspect
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -51,8 +52,7 @@ class FixtureTelemetry:
 
     def __init__(self, records: Iterable[Evidence]) -> None:
         ordered = tuple(sorted(records, key=lambda e: (e.ts or _EPOCH, e.id)))
-        ids = [e.id for e in ordered]
-        dupes = sorted({i for i in ids if ids.count(i) > 1})
+        dupes = sorted(i for i, n in Counter(e.id for e in ordered).items() if n > 1)
         if dupes:
             raise ValueError(f"duplicate evidence id {', '.join(dupes)}")
         self._records = ordered
