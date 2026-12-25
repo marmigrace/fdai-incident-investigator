@@ -16,8 +16,6 @@
 
 **Status:** Active. The first slice works locally: it replays recorded, synthetic evidence for three faults and returns ranked hypotheses, or abstains. Fixed rules do the ranking, with no AI model. It has never read live telemetry or investigated a real incident.
 
-The target organisation is `forward-deployed-ai-lab` and the current owner is `marmigrace`.
-
 *Where it's heading:* an investigator on-call engineers can lean on mid-incident, because it can only read and it always shows its working. It's the calm colleague you want at 2am, which, before coffee, isn't me.
 
 ## Contents
@@ -29,7 +27,6 @@ The target organisation is `forward-deployed-ai-lab` and the current owner is `m
 - [Roadmap](#roadmap)
 - [Getting started](#getting-started)
 - [Repository map](#repository-map)
-- [Under the hood](#under-the-hood)
 - [Checks](#checks)
 - [Contributing](#contributing)
 - [Security](#security)
@@ -106,24 +103,12 @@ The [local development runbook](docs/runbooks/local-development.md) shows how to
 |---|---|
 | [`src/fdai_investigator/`](src/fdai_investigator/) and [`tests/`](tests/) | The investigator, its recorded evidence and its tests |
 | [Solution overview](docs/architecture/solution-overview.md) | Goal, components, data flow and boundaries |
-| [Architecture decisions](docs/adr/) | Language, persistence, deployment, observability, contracts |
+| [Architecture decisions](docs/adr/) | Proposed decisions on language, persistence, deployment, observability and contracts |
 | Contracts | [`hypothesis.schema.json`](contracts/hypothesis.schema.json), which the output satisfies, and [`openapi.yaml`](contracts/openapi.yaml), a proposal |
 | [Threat model](docs/threat-model/README.md) | Trust boundaries and risks |
 | [Case study requirements](docs/case-study/README.md) | What a published case study must show |
 | [Local development](docs/runbooks/local-development.md) | How to run the slice, and its limits |
 | [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | How to propose changes and report issues |
-
-## Under the hood
-
-Five design decisions are written down as proposed ADRs. Some describe parts that aren't built yet:
-
-| Decision | What was chosen |
-|---|---|
-| [Language and orchestration](docs/adr/0001-language-framework.md) | Python 3.12, FastAPI, Pydantic and LangGraph |
-| [Persistence](docs/adr/0002-persistence.md) | PostgreSQL for investigation runs, evidence references, hypotheses and reports |
-| [Deployment](docs/adr/0003-deployment.md) | Docker Compose for local sample |
-| [Observability](docs/adr/0004-observability.md) | OpenTelemetry standard instrumentation, Azure Monitor adapters and structured trace/evidence IDs |
-| [Evidence and API contracts](docs/adr/0005-contracts.md) | OpenAPI 3.1 for investigation APIs |
 
 ## Checks
 
