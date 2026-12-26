@@ -34,9 +34,15 @@
 
 ## Why this exists
 
+Earlier in my career I looked after a platform that needed a restart at least once a week. A restart gets everyone working again. It doesn't tell you what went wrong, so you meet again next week.
+
+What fixed it was finding the parts that jammed and redesigning them. Incidents fell by 95 percent. That's why this tool looks for a cause and shows its evidence, and leaves the restart button alone.
+
 At 2am, the most dangerous thing an AI assistant can do is sound confident. Incident tools that guess a root cause, or worse, start changing things, make a bad night longer.
 
 This investigator is read-only. It gathers metrics, traces, logs, recent changes and runbooks, then returns ranked hypotheses that each cite the evidence for and against them. "Insufficient evidence" is a valid answer.
+
+**What it shows:** incident diagnosis, evidence-based ranking and read-only design.
 
 ## How it works
 
