@@ -15,7 +15,7 @@
 
 **Status:** Active. The first slice works locally: it replays recorded, synthetic evidence for three faults and returns ranked hypotheses, or abstains. Fixed rules do the ranking, with no AI model. It has never read live telemetry or investigated a real incident.
 
-*Where it's heading:* an investigator on-call engineers can lean on mid-incident, because it can only read and it always shows its working. It's the calm colleague you want at 2am, which, before coffee, isn't me.
+*Where it's heading:* an investigator on-call engineers can lean on mid-incident, because it can only read and it always shows its working. It's the calm colleague you want in the middle of the night, which, before coffee, isn't me.
 
 ## Contents
 
@@ -38,7 +38,7 @@ Earlier in my career I looked after a platform that needed a restart at least on
 
 What fixed it was finding the parts that jammed and redesigning them. Incidents fell by 95 percent. That's why this tool looks for a cause and shows its evidence, and leaves the restart button alone.
 
-At 2am, the most dangerous thing an AI assistant can do is sound confident. Incident tools that guess a root cause, or worse, start changing things, make a bad night longer.
+During an incident, the most dangerous thing an AI assistant can do is sound confident. Incident tools that guess a root cause, or worse, start changing things, make a bad night longer.
 
 This investigator is read-only. It gathers metrics, traces, logs, recent changes and runbooks, then returns ranked hypotheses that each cite the evidence for and against them. "Insufficient evidence" is a valid answer.
 
